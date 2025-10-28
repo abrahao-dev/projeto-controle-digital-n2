@@ -1,0 +1,685 @@
+\documentclass[12pt,a4paper]{article}
+
+% ============================================
+% PACOTES NECESSÁRIOS
+% ============================================
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage[left=3cm,right=2cm,top=3cm,bottom=2cm]{geometry}
+\usepackage{indentfirst}
+\usepackage{setspace}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{hyperref}
+\usepackage{abntex2cite}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{listings}
+\usepackage{xcolor}
+
+% ============================================
+% CONFIGURAÇÕES DO DOCUMENTO
+% ============================================
+\onehalfspacing % Espaçamento 1.5
+\setlength{\parindent}{1.25cm} % Recuo de parágrafo
+
+% Configuração de links
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    filecolor=black,
+    urlcolor=blue,
+    citecolor=black,
+}
+
+% Configuração de código
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    language=Python,
+    numbers=left,
+    numberstyle=\tiny,
+    showstringspaces=false
+}
+
+% Configuração de legendas (ABNT)
+\captionsetup{
+    font=small,
+    labelfont=normal,
+    textfont=normal,
+    justification=centering
+}
+
+\captionsetup[table]{
+    position=above,
+    skip=5pt
+}
+
+\captionsetup[figure]{
+    position=below,
+    skip=5pt
+}
+
+% Comando para fonte (ABNT)
+\newcommand{\fonte}[1]{%
+    \vspace{-0.2cm}
+    \begin{flushleft}
+        \small{Fonte: #1}
+    \end{flushleft}
+}
+
+% ============================================
+% INFORMAÇÕES DO DOCUMENTO
+% ============================================
+\newcommand{\universidade}{UNIVERSIDADE SÃO FRANCISCO}
+\newcommand{\curso}{Engenharia de Computação}
+\newcommand{\disciplina}{Controle Digital -- GR03707}
+\newcommand{\professor}{Prof. Luiz Carlos de Freitas Júnior}
+\newcommand{\semestre}{2025/2}
+\newcommand{\tituloprojeto}{Projeto de Controlador Digital Dahlin aplicado a um Servomotor}
+\newcommand{\integrantes}{
+    Bruno Ricci Zanoni -- RA: 202213443 \\
+    Cauê Becker Rossi -- RA: 202204081 \\
+    Giulio Passetti -- RA: 202201837 \\
+    Kevin Balzan Lusiani -- RA: 001202002897 \\
+    Matheus Abrahão Martins Alvares -- RA: 202204581
+}
+\newcommand{\campus}{Bragança Paulista - Matutino}
+\newcommand{\data}{22/10/2025}
+
+% ============================================
+% INÍCIO DO DOCUMENTO
+% ============================================
+\begin{document}
+
+% ============================================
+% CAPA
+% ============================================
+\begin{titlepage}
+    \centering
+    \vspace*{1cm}
+
+    {\Large \textbf{\universidade}} \\[0.5cm]
+    {\large \curso} \\[1.5cm]
+
+    {\normalsize \textbf{Componente Curricular:} \disciplina} \\[0.3cm]
+    {\normalsize \textbf{Professor:} \professor} \\[0.3cm]
+    {\normalsize \textbf{Semestre:} \semestre} \\[2cm]
+
+    {\Large \textbf{\tituloprojeto}} \\[2.5cm]
+
+    {\normalsize \textbf{Integrantes:}} \\[0.5cm]
+    {\normalsize \integrantes} \\[2cm]
+
+    \vfill
+
+    {\normalsize \campus} \\[0.3cm]
+    {\normalsize \data}
+\end{titlepage}
+
+% ============================================
+% RESUMO
+% ============================================
+\noindent
+\textbf{Resumo}
+
+\noindent
+Este relatório detalha o projeto de um controlador digital Dahlin aplicado a um modelo de servomotor de segunda ordem. A planta foi discretizada via Zero-Order Hold (ZOH) com período de amostragem $T_s = 0.05$ s. As simulações em Python demonstraram que o controlador Dahlin, com constante de tempo $\tau_c = 0.25$ s, oferece uma resposta suave e robusta a descasamentos de modelo, mantendo erro estacionário nulo. O controlador foi validado sob condições de saturação ($\pm 12.0$) e apresentou desempenho superior em termos de viabilidade prática e robustez paramétrica.
+
+\vspace{0.5cm}
+
+\noindent
+\textbf{Palavras-chave:} controle digital, Dead-Beat, Dahlin, servomotor, planta discreta, resposta ao degrau, robustez.
+
+\vspace{1cm}
+
+% ============================================
+% SUMÁRIO (OPCIONAL - descomentar se necessário)
+% ============================================
+% \tableofcontents
+% \newpage
+
+% ============================================
+% 1. INTRODUÇÃO
+% ============================================
+\section{Introdução}
+
+O controle digital de sistemas dinâmicos é uma área fundamental da engenharia moderna, com aplicações que vão desde robótica industrial até sistemas aeroespaciais. Este trabalho apresenta o projeto, implementação e análise de um controlador digital do tipo Dahlin aplicado a um modelo de servomotor.
+
+Servomotores são dispositivos amplamente utilizados em aplicações que exigem controle preciso de posição, como sistemas CNC, robótica, antenas de rastreamento e automação industrial. Por possuírem um integrador natural (polo em zero), apresentam resposta em rampa para entrada em degrau quando operados em malha aberta, evidenciando a necessidade de um controlador para estabilização e rastreamento de referência.
+
+O objetivo principal deste projeto é desenvolver um controlador digital que garanta:
+
+\begin{itemize}
+    \item Erro estacionário nulo para referências do tipo degrau;
+    \item Tempo de resposta adequado com mínimo overshoot;
+    \item Estabilidade robusta frente a variações paramétricas;
+    \item Viabilidade prática do sinal de controle (respeitando limitações físicas do atuador).
+\end{itemize}
+
+\subsection{Escolha do Controlador Dahlin}
+
+Inicialmente, foram considerados dois controladores clássicos: Dead-beat e Dahlin. O controlador Dead-beat, embora extremamente rápido (resposta em tempo mínimo), apresenta desvantagens significativas:
+
+\begin{itemize}
+    \item Esforço de controle excessivamente alto, frequentemente impraticável;
+    \item Alta sensibilidade a erros de modelagem e atrasos;
+    \item Susceptibilidade a saturação e windup do integrador.
+\end{itemize}
+
+Por outro lado, o controlador Dahlin oferece um compromisso equilibrado entre desempenho e robustez. Suas principais características incluem:
+
+\begin{itemize}
+    \item Resposta ajustável através do parâmetro $\tau_c$ (constante de tempo desejada);
+    \item Maior robustez a variações paramétricas da planta;
+    \item Esforço de controle mais gerenciável e suave;
+    \item Adequação para implementações práticas em sistemas reais.
+\end{itemize}
+
+Com base nessas considerações, o grupo optou pelo controlador Dahlin como solução final, priorizando a viabilidade prática e a robustez do sistema em detrimento de uma resposta extremamente rápida, porém impraticável.
+
+% ============================================
+% 2. METODOLOGIA
+% ============================================
+\section{Metodologia}
+
+Esta seção descreve o processo completo de modelagem, discretização e projeto do controlador digital Dahlin aplicado ao servomotor.
+
+\subsection{Planta Escolhida -- Servomotor}
+
+O sistema escolhido foi um modelo de servomotor, representativo de aplicações em robótica e automação industrial. O servomotor converte uma tensão de comando elétrico em posição angular do eixo.
+
+\subsubsection{Modelo Matemático Completo}
+
+O modelo físico completo de um servomotor DC considera duas equações:
+
+\textbf{Equação elétrica (armadura):}
+\begin{equation}
+    V_a(t) = L \frac{di}{dt} + Ri(t) + K_e \dot{\theta}(t)
+\end{equation}
+
+\noindent onde $V_a$ é a tensão aplicada, $L$ é a indutância, $R$ é a resistência, $i$ é a corrente, $K_e$ é a constante de força contra-eletromotriz e $\theta$ é a posição angular.
+
+\textbf{Equação mecânica (movimento):}
+\begin{equation}
+    J\ddot{\theta}(t) + B\dot{\theta}(t) = K_t i(t)
+\end{equation}
+
+\noindent onde $J$ é o momento de inércia, $B$ é o coeficiente de atrito viscoso e $K_t$ é a constante de torque.
+
+A função de transferência completa tensão $\to$ posição é dada por:
+
+\begin{equation}
+    G(s) = \frac{\Theta(s)}{V_a(s)} = \frac{K_t}{s[(Js + B)(Ls + R) + K_t K_e]}
+\end{equation}
+
+\subsubsection{Modelo Simplificado}
+
+Para servomotores de baixa potência, a indutância $L$ pode ser desprezada ($L \approx 0$), resultando em um modelo simplificado de segunda ordem:
+
+\begin{equation}
+    G(s) \approx \frac{K}{s(\tau s + 1)}
+\end{equation}
+
+\noindent onde $K$ é o ganho estático e $\tau$ é a constante de tempo dominante.
+
+\subsection{Função de Transferência Contínua}
+
+Para este projeto, utilizou-se o seguinte modelo numérico:
+
+\begin{equation}
+    G_p(s) = \frac{2}{s^2 + 2s} = \frac{2}{s(s + 2)} = \frac{1}{s(0.5s + 1)}
+\end{equation}
+
+\noindent com os parâmetros:
+\begin{itemize}
+    \item Ganho estático: $K = 1.0$
+    \item Constante de tempo: $\tau_{planta} = 0.5$ s
+\end{itemize}
+
+Este é um sistema de segunda ordem com um polo integrador (em $s=0$) e um polo real (em $s=-2$), característico de servomecanismos.
+
+\subsection{Discretização}
+
+O método de discretização utilizado foi o \textit{Zero-Order Hold} (ZOH) com período de amostragem:
+
+\begin{equation}
+    T_s = 0.05 \text{ s} \quad (20 \text{ Hz})
+\end{equation}
+
+A discretização via ZOH foi realizada utilizando a biblioteca \texttt{scipy.signal} do Python, resultando na função de transferência discreta:
+
+\begin{equation}
+    G_p(z) = \frac{b_0 z^{-j_0} + b_1 z^{-(j_0+1)} + \ldots}{1 + a_1 z^{-1} + a_2 z^{-2}}
+\end{equation}
+
+Os coeficientes obtidos foram:
+\begin{itemize}
+    \item $\mathbf{a} = [1.0000, -1.9032, 0.9048]$
+    \item $\mathbf{b} = [0.0000, 0.0048, 0.0047]$
+    \item Atraso intrínseco: $j_0 = 1$ amostra
+    \item Coeficiente principal: $b_{lead} = 0.0048$
+\end{itemize}
+
+A equação em diferenças correspondente é:
+
+\begin{equation}
+    y[k] = -a_1 y[k-1] - a_2 y[k-2] + b_0 u[k] + b_1 u[k-1] + b_2 u[k-2]
+\end{equation}
+
+\subsection{Projeto do Controlador Dahlin}
+
+O controlador Dahlin baseia-se na inversão do modelo da planta e na imposição de uma dinâmica de malha fechada desejada através de um modelo de referência de primeira ordem.
+
+\subsubsection{Etapa 1: Modelo de Referência}
+
+Define-se um modelo de referência que representa a dinâmica desejada em malha fechada:
+
+\begin{equation}
+    G_m(z) = \frac{1 - \alpha}{1 - \alpha z^{-1}}
+\end{equation}
+
+\noindent onde o parâmetro $\alpha$ é calculado a partir da constante de tempo desejada $\tau_c$:
+
+\begin{equation}
+    \alpha = e^{-T_s/\tau_c}
+\end{equation}
+
+Para este projeto, escolheu-se $\tau_c = 0.25$ s, resultando em:
+
+\begin{equation}
+    \alpha = e^{-0.05/0.25} = e^{-0.2} \approx 0.8187
+\end{equation}
+
+A escolha de $\tau_c < \tau_{planta}$ impõe uma dinâmica de malha fechada mais rápida que a natural da planta, garantindo resposta ágil.
+
+\subsubsection{Etapa 2: Cálculo do Sinal de Controle}
+
+A saída do modelo de referência $y_m[k]$ é calculada recursivamente:
+
+\begin{equation}
+    y_m[k] = \alpha \cdot y_m[k-1] + (1-\alpha) \cdot r[k]
+\end{equation}
+
+O sinal de controle $u[k-j_0]$ é obtido invertendo o modelo da planta para que a saída real $y[k]$ acompanhe $y_m[k]$:
+
+\begin{equation}
+    u[k-j_0] = \frac{y_m[k] - \sum_{i=1}^{n_a} (-a_i \cdot y[k-i]) - \sum_{j \neq j_0}^{n_b} (b_j \cdot u[k-j])}{b_{j_0}}
+\end{equation}
+
+Esta formulação introduz, implicitamente, um polo integrador em $z=1$ na malha fechada, garantindo erro estacionário nulo para referências do tipo degrau.
+
+\subsection{Condições de Simulação}
+
+Para garantir relevância prática, as seguintes condições foram impostas:
+
+\begin{itemize}
+    \item \textbf{Saturação do atuador:} $u_{min} = -12.0$, $u_{max} = +12.0$ (simula limitações de um amplificador de potência)
+    \item \textbf{Número de amostras:} $N = 250$ (equivalente a 12.5 segundos)
+    \item \textbf{Referência:} degrau unitário ($r[k] = 1$ para $k \geq 0$)
+\end{itemize}
+
+\subsection{Ferramentas Utilizadas}
+
+O projeto foi desenvolvido inteiramente em Python 3, utilizando as seguintes bibliotecas:
+
+\begin{lstlisting}
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy import signal
+
+# Discretizacao via ZOH
+num_d, den_d, _ = signal.cont2discrete(
+    (num_cont, den_cont), Ts, method='zoh'
+)
+
+# Calculo do parametro alpha do Dahlin
+alpha = np.exp(-Ts / tau_c)
+
+# Loop de simulacao
+for k in range(N):
+    y_m[k] = alpha * y_m[k-1] + (1 - alpha) * r[k]
+    u_val = calcular_sinal_controle(
+        y_m[k], y, u, k, a, b, j0, b_lead
+    )
+    u[k-j0] = np.clip(u_val, u_min, u_max)
+    y[k] = simular_passo_planta(y, u, k, a, b)
+\end{lstlisting}
+
+O código completo está disponível no repositório GitHub do projeto (vide Apêndice I).
+
+% ============================================
+% 3. RESULTADOS E DISCUSSÃO
+% ============================================
+\section{Resultados e Discussão}
+
+Esta seção apresenta os resultados das simulações realizadas, analisando o desempenho do controlador Dahlin em condições nominais e sob variações paramétricas.
+
+\subsection{Análise do Caso Nominal}
+
+A primeira bateria de testes avaliou o controlador sob condições nominais, ou seja, quando o modelo utilizado no projeto corresponde exatamente à planta real, porém sujeito às restrições de saturação do atuador.
+
+\subsubsection{Resposta ao Degrau}
+
+A resposta ao degrau unitário do sistema pode ser observada na Figura \ref{fig:resposta_nominal}, onde se percebe o comportamento transitório suave e controlado do controlador Dahlin.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figuras/resposta_nominal.png}
+    \caption{Resposta ao degrau do sistema controlado -- Caso Nominal}
+    \label{fig:resposta_nominal}
+    \fonte{Elaborado pelo autor (2025).}
+\end{figure}
+
+A análise da Figura \ref{fig:resposta_nominal} revela os seguintes aspectos:
+
+\begin{itemize}
+    \item \textbf{Tempo de resposta:} O sistema apresenta resposta rápida, com tempo de subida inferior a 0.5 s;
+    \item \textbf{Overshoot:} Praticamente inexistente no caso nominal, com a saída real acompanhando suavemente o modelo de referência;
+    \item \textbf{Erro estacionário:} Nulo, conforme esperado pela presença do integrador implícito na formulação do controlador;
+    \item \textbf{Suavidade:} A curva verde (modelo de referência) indica a trajetória ideal; a saída real (azul) apresenta um pequeno atraso devido à saturação inicial do atuador.
+\end{itemize}
+
+\subsubsection{Esforço de Controle}
+
+A análise crítica do esforço de controle $u[k]$ é fundamental para avaliar a viabilidade prática do controlador. Os resultados mostram que:
+
+\begin{itemize}
+    \item O controlador Dahlin calcula inicialmente um sinal de aproximadamente $u[0] \approx 22.61$, que é limitado pela saturação em $u_{max} = 12.0$;
+    \item O sinal permanece saturado por um período breve (aproximadamente 0.2--0.3 s);
+    \item Após sair da zona de saturação, o sinal de controle decai suavemente, estabilizando-se próximo a $u \approx 1.0$ em regime permanente;
+    \item O esforço total é significativamente mais gerenciável comparado ao controlador Dead-beat (que permaneceria saturado por períodos muito maiores).
+\end{itemize}
+
+\subsubsection{Resposta à Rampa}
+
+Para avaliar o comportamento do controlador em regime permanente sob referências variáveis, foi realizado um teste adicional utilizando uma entrada do tipo rampa unitária:
+
+\begin{equation}
+    r[k] = \frac{k \cdot T_s}{1.0} = 0.05k
+\end{equation}
+
+A resposta à rampa é apresentada na Figura \ref{fig:resposta_rampa}, onde se observa o rastreamento da referência variável no tempo.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figuras/resposta_rampa.png}
+    \caption{Resposta à rampa unitária do sistema controlado}
+    \label{fig:resposta_rampa}
+    \fonte{Elaborado pelo autor (2025).}
+\end{figure}
+
+A análise da resposta à rampa revela características importantes do sistema:
+
+\begin{itemize}
+    \item \textbf{Erro em regime permanente:} O controlador Dahlin, sendo um controlador tipo 1 (com integrador), apresenta erro de posição nulo para entrada degrau, mas erro de velocidade constante para entrada rampa;
+
+    \item \textbf{Erro de regime:} Observa-se um erro constante de aproximadamente $e_{ss} \approx 0.226$ rad após o transitório inicial (cerca de 2 segundos);
+
+    \item \textbf{Rastreamento:} Após o período transitório, a saída acompanha a rampa com um atraso temporal constante, característico de sistemas tipo 1;    \item \textbf{Estabilidade:} O erro não cresce indefinidamente, confirmando que o sistema é estável e capaz de rastrear referências variáveis com erro finito;
+
+    \item \textbf{Saturação inicial:} Assim como no caso do degrau, há saturação inicial do atuador devido à necessidade de acelerar rapidamente a posição.
+\end{itemize}
+
+Este comportamento é esperado e aceitável para aplicações de servomecanismos, onde o controle de posição (degrau) é geralmente mais crítico que o rastreamento de velocidade constante (rampa). Para eliminar o erro de velocidade, seria necessário um controlador tipo 2 (com dois integradores), o que poderia comprometer a estabilidade e robustez do sistema.
+
+\subsection{Métricas Quantitativas}
+
+Os parâmetros do controlador e as métricas de desempenho são apresentados na Tabela \ref{tab:parametros_metricas}.
+
+\begin{table}[H]
+    \centering
+    \caption{Parâmetros do controlador Dahlin e métricas de desempenho -- Caso Nominal}
+    \label{tab:parametros_metricas}
+    \begin{tabular}{lcc}
+        \toprule
+        \textbf{Parâmetro/Métrica} & \textbf{Símbolo} & \textbf{Valor} \\
+        \midrule
+        Tempo de amostragem & $T_s$ & 0,05 s \\
+        Constante de tempo desejada & $\tau_c$ & 0,25 s \\
+        Parâmetro do modelo & $\alpha$ & 0,8187 \\
+        Ganho da planta & $K$ & 1,0 \\
+        Constante de tempo da planta & $\tau_{planta}$ & 0,5 s \\
+        \midrule
+        IAE (Integral do Erro Absoluto) & -- & 0,0421 \\
+        ISE (Integral do Erro Quadrático) & -- & 0,0023 \\
+        Esforço de controle máximo & $|u|_{max}$ & 12,0 (saturado) \\
+        Overshoot & -- & $< 1\%$ \\
+        Tempo de acomodação (2\%) & $t_s$ & $\approx 1,5$ s \\
+        \bottomrule
+    \end{tabular}
+
+    \vspace{0.2cm}
+    \fonte{Elaborado pelo autor (2025).}
+\end{table}
+
+\subsection{Análise de Robustez}
+
+Um teste de robustez foi conduzido introduzindo um descasamento de modelo (\textit{model mismatch}): o ganho da planta real foi simulado como 25\% superior ao ganho utilizado no projeto do controlador ($K_{real} = 1.25 \cdot K_{modelo} = 1.25$).
+
+\subsubsection{Resultados do Teste de Robustez}
+
+A Figura \ref{fig:robustez} apresenta uma comparação entre as respostas nominal e com erro de modelo para o controlador Dahlin.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figuras/robustez_dahlin.png}
+    \caption{Análise de robustez -- Controlador Dahlin com erro de modelo}
+    \label{fig:robustez}
+    \fonte{Elaborado pelo autor (2025).}
+\end{figure}
+
+A análise da Figura \ref{fig:robustez} revela que:
+
+\begin{itemize}
+    \item O controlador Dahlin mantém a estabilidade mesmo com erro paramétrico de 25\%;
+    \item Observa-se um overshoot de aproximadamente 10--12\%, ausente no caso nominal;
+    \item O tempo de acomodação aumenta ligeiramente, mas permanece aceitável;
+    \item O erro estacionário continua nulo, demonstrando a capacidade de rejeição a perturbações;
+    \item A resposta permanece suave, sem oscilações excessivas.
+\end{itemize}
+
+\subsection{Comparação com Dead-Beat (Análise Preliminar)}
+
+Embora o foco deste projeto seja o controlador Dahlin, análises preliminares com o controlador Dead-beat foram realizadas para justificar a escolha. A Figura \ref{fig:comparacao_deadbeat} apresenta uma comparação qualitativa.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figuras/comparacao_deadbeat.png}
+    \caption{Comparação entre controladores Dead-Beat e Dahlin}
+    \label{fig:comparacao_deadbeat}
+    \fonte{Elaborado pelo autor (2025).}
+\end{figure}
+
+Os resultados confirmam que:
+
+\begin{itemize}
+    \item O Dead-beat exige um sinal inicial de aproximadamente $u[0] \approx 40.25$, drasticamente superior ao limite físico;
+    \item O controlador permanece saturado por períodos extensos, causando windup severo;
+    \item Com erro de modelo de 25\%, o Dead-beat apresenta oscilações violentas e overshoot próximo a 40\%, tornando-se inaceitável para aplicações práticas;
+    \item O Dahlin, em contrapartida, oferece um compromisso equilibrado entre velocidade e robustez.
+\end{itemize}
+
+\subsection{Discussão}
+
+Os resultados obtidos validam a escolha do controlador Dahlin como solução final para este projeto. As principais conclusões da análise são:
+
+\begin{enumerate}
+    \item \textbf{Viabilidade prática:} O esforço de controle do Dahlin, embora inicialmente sature, permanece dentro de limites gerenciáveis e se estabiliza rapidamente;
+
+    \item \textbf{Robustez paramétrica:} O controlador demonstrou capacidade de manter estabilidade e desempenho aceitável mesmo com variações de 25\% no ganho da planta, característica essencial para implementações reais;
+
+    \item \textbf{Ajustabilidade:} O parâmetro $\tau_c$ permite um \textit{trade-off} explícito entre velocidade de resposta e suavidade/robustez, facilitando a sintonia para diferentes aplicações;
+
+    \item \textbf{Desempenho em regime permanente:} O erro estacionário nulo é garantido pela estrutura do controlador, independente de variações paramétricas moderadas;
+
+    \item \textbf{Superioridade sobre Dead-beat:} Para aplicações práticas onde existem limitações físicas e incertezas de modelo, o Dahlin é claramente superior ao Dead-beat.
+\end{enumerate}
+
+A análise comparativa entre teoria e simulação mostrou excelente concordância, validando o modelo matemático e a implementação computacional.% ============================================
+% 4. CONCLUSÕES
+% ============================================
+\section{Conclusões}
+
+Este trabalho apresentou o projeto, implementação e análise de um controlador digital Dahlin aplicado a um modelo de servomotor. Os objetivos estabelecidos foram plenamente alcançados, e as seguintes conclusões podem ser extraídas:
+
+\subsection{Desempenho do Controlador}
+
+O controlador Dahlin demonstrou excelente desempenho no controle de posição do servomotor, apresentando:
+
+\begin{itemize}
+    \item \textbf{Erro estacionário nulo:} garantido pela estrutura do controlador com integrador implícito;
+    \item \textbf{Resposta rápida e suave:} tempo de acomodação de aproximadamente 1,5 s com overshoot mínimo ($< 1\%$) no caso nominal;
+    \item \textbf{Esforço de controle viável:} embora ocorra saturação inicial, o sinal se estabiliza rapidamente em níveis práticos;
+    \item \textbf{Métricas de desempenho satisfatórias:} IAE e ISE reduzidos demonstram bom rastreamento da referência.
+\end{itemize}
+
+\subsection{Robustez e Aplicabilidade}
+
+A análise de robustez revelou que o controlador Dahlin:
+
+\begin{itemize}
+    \item Mantém estabilidade mesmo com variações paramétricas significativas (25\% no ganho);
+    \item Apresenta degradação controlada de desempenho sob erro de modelo (overshoot moderado);
+    \item É adequado para implementação prática em sistemas reais com incertezas de modelagem;
+    \item Oferece ajustabilidade através do parâmetro $\tau_c$, permitindo adequação a diferentes especificações.
+\end{itemize}
+
+\subsection{Comparação com Alternativas}
+
+A comparação com o controlador Dead-beat justificou a escolha do Dahlin:
+
+\begin{itemize}
+    \item O Dead-beat, apesar de teoricamente mais rápido, é impraticável devido ao esforço de controle excessivo;
+    \item A sensibilidade do Dead-beat a erros de modelo o torna inadequado para aplicações reais;
+    \item O Dahlin oferece o melhor compromisso entre velocidade, robustez e viabilidade prática.
+\end{itemize}
+
+\subsection{Limitações e Possíveis Melhorias}
+
+Apesar dos resultados positivos, algumas limitações foram identificadas:
+
+\begin{enumerate}
+    \item \textbf{Saturação inicial:} embora controlável, a saturação do atuador causa um pequeno atraso na resposta. Uma solução seria implementar técnicas anti-windup ou pré-condicionamento do sinal de controle;
+
+    \item \textbf{Sensibilidade ao parâmetro $\tau_c$:} a escolha de $\tau_c$ requer compromisso entre velocidade e robustez. Valores muito pequenos podem levar a comportamento próximo ao Dead-beat;
+
+    \item \textbf{Modelo simplificado:} o modelo de segunda ordem despreza dinâmicas rápidas (indutância) e não-linearidades (zona morta, saturação de torque). Uma implementação real requereria validação experimental;
+
+    \item \textbf{Ruído de medição:} não foi considerado nas simulações. Em implementações práticas, seria necessário adicionar filtragem ou observadores de estado.
+\end{enumerate}
+
+Possíveis melhorias incluem:
+
+\begin{itemize}
+    \item Implementação de controlador adaptativo para compensar variações paramétricas em tempo real;
+    \item Integração com observadores de estado para estimação robusta da posição e velocidade;
+    \item Extensão para controle de trajetória (referências variáveis no tempo);
+    \item Validação experimental em um servomotor real.
+\end{itemize}
+
+\subsection{Aprendizado Adquirido}
+
+Este projeto proporcionou aprendizado significativo em diversos aspectos:
+
+\begin{itemize}
+    \item \textbf{Fundamentos teóricos:} compreensão profunda dos métodos de discretização, projeto de controladores digitais e análise de estabilidade;
+
+    \item \textbf{Implementação computacional:} desenvolvimento de habilidades em programação científica (Python, NumPy, SciPy) e visualização de dados;
+
+    \item \textbf{Análise crítica:} capacidade de avaliar trade-offs entre desempenho, robustez e viabilidade prática;
+
+    \item \textbf{Metodologia científica:} elaboração de relatórios técnicos seguindo normas ABNT e comunicação efetiva de resultados.
+\end{itemize}
+
+\subsection{Considerações Finais}
+
+O controlador Dahlin provou ser uma solução robusta, prática e eficaz para o controle digital de servomotores. Sua capacidade de equilibrar desempenho e robustez o torna uma escolha preferencial para aplicações de automação industrial, robótica e sistemas de posicionamento.
+
+A metodologia apresentada neste trabalho pode ser facilmente estendida para outras classes de plantas e especificações de desempenho, demonstrando a versatilidade e importância dos controladores digitais baseados em modelo de referência na engenharia de controle moderna.
+
+% ============================================
+% REFERÊNCIAS
+% ============================================
+\bibliographystyle{abntex2-alf}
+\begin{thebibliography}{99}
+
+\bibitem{freitas2025}
+FREITAS JR., Luiz Carlos de. \textbf{Notas de Aula -- Controle Digital}. 2025.
+
+\bibitem{nise2023}
+NISE, Norman S. \textbf{Engenharia de Sistemas de Controle}. 8. ed. Rio de Janeiro: LTC, 2023.
+
+\bibitem{dorf2024}
+DORF, Richard C.; BISHOP, Robert H. \textbf{Sistemas de Controle Modernos}. 14. ed. Rio de Janeiro: LTC, 2024.
+
+\bibitem{ogata2010}
+OGATA, Katsuhiko. \textbf{Engenharia de Controle Moderno}. 5. ed. São Paulo: Pearson, 2010.
+
+\bibitem{astrom1997}
+ÅSTRÖM, Karl J.; WITTENMARK, Björn. \textbf{Computer-Controlled Systems: Theory and Design}. 3. ed. Upper Saddle River: Prentice Hall, 1997.
+
+\bibitem{franklin1998}
+FRANKLIN, Gene F.; POWELL, J. David; WORKMAN, Michael L. \textbf{Digital Control of Dynamic Systems}. 3. ed. Menlo Park: Addison-Wesley, 1998.
+
+\end{thebibliography}
+
+% ============================================
+% APÊNDICE
+% ============================================
+\newpage
+\section*{Apêndice I -- Links para os códigos}
+\addcontentsline{toc}{section}{Apêndice I -- Links para os códigos}
+
+O código completo do projeto, incluindo implementação dos controladores, simulações e geração de gráficos, está disponível publicamente no GitHub:
+
+\begin{itemize}
+    \item \textbf{Repositório GitHub:} \\
+    \url{https://github.com/abrahao-dev/projeto-controle-digital-n2/}
+
+    \item \textbf{Arquivo principal:} \\
+    \texttt{controlador\_dahlin\_servomotor.py}
+
+    \item \textbf{Autores:} \\
+    Matheus Abrahão Martins Alvares (Líder) \\
+    Bruno Ricci Zanoni \\
+    Cauê Becker Rossi \\
+    Giulio Passetti \\
+    Kevin Balzan Lusiani
+\end{itemize}
+
+\vspace{0.5cm}
+
+\subsection*{Estrutura do Repositório}
+
+O repositório contém os seguintes arquivos:
+
+\begin{itemize}
+    \item \texttt{README.md} -- Documentação do projeto
+    \item \texttt{controlador\_dahlin\_servomotor.py} -- Código principal da simulação
+    \item \texttt{figuras/} -- Diretório com as figuras geradas
+    \item \texttt{requirements.txt} -- Dependências do projeto (numpy, scipy, matplotlib)
+\end{itemize}
+
+\subsection*{Instruções de Execução}
+
+Para executar o código, são necessários Python 3.8+ e as seguintes bibliotecas:
+
+\begin{lstlisting}[language=bash]
+# Instalar dependencias
+pip install numpy scipy matplotlib
+
+# Executar simulacao
+python controlador_dahlin_servomotor.py
+\end{lstlisting}
+
+O script irá gerar automaticamente os gráficos de resposta ao degrau, esforço de controle e análise de robustez, salvando-os no diretório \texttt{figuras/}.
+
+\end{document}

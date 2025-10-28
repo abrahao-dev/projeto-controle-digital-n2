@@ -13,7 +13,7 @@ Autores:
 Data: 22/10/2025
 Disciplina: Controle Digital - GR03707
 Professor: Luiz Carlos de Freitas Júnior
-Universidade São Francisco - Campus Bragança Noturno
+Universidade São Francisco - Campus Bragança Paulista - Matutino
 
 Este script implementa e compara dois controladores digitais aplicados a um
 modelo de servomotor. A análise inclui a resposta ao degrau no caso nominal
@@ -161,7 +161,37 @@ for k in range(N):
     y_dh[k] = simular_passo_planta(y_dh, u_dh, k, a, b)
 
 # =============================================================================
-# 5. ANÁLISE DE ROBUSTEZ (PLANTA REAL != MODELO)
+# 5. SIMULAÇÃO - RESPOSTA À RAMPA
+# =============================================================================
+
+# Referência: rampa unitária r(t) = t
+r_rampa = t / 1.0  # Rampa com inclinação 1 (rad/s)
+
+# --- Controlador Dahlin com entrada rampa ---
+y_m_rampa = np.zeros(N)
+y_dh_rampa, u_dh_rampa = np.zeros(N), np.zeros(N + j0)
+for k in range(N):
+    y_m_rampa[k] = alpha * (y_m_rampa[k - 1] if k > 0 else 0) + (1 - alpha) * r_rampa[k]
+    u_val = calcular_sinal_controle(y_m_rampa[k], y_dh_rampa, u_dh_rampa, k, a, b, j0, b_lead)
+    if usar_saturacao:
+        u_val = np.clip(u_val, u_min, u_max)
+    if k - j0 >= 0:
+        u_dh_rampa[k - j0] = u_val
+    y_dh_rampa[k] = simular_passo_planta(y_dh_rampa, u_dh_rampa, k, a, b)
+
+# Cálculo do erro em regime permanente (após transitório)
+idx_regime = int(2.0 / Ts)  # Considera regime após 2 segundos
+erro_medio_rampa = 0.0  # Valor padrão caso idx_regime >= N
+
+if idx_regime < N:
+    erro_rampa = r_rampa[idx_regime:] - y_dh_rampa[idx_regime:]
+    erro_medio_rampa = np.mean(erro_rampa)
+    print(f"\n[RESPOSTA À RAMPA - Dahlin]")
+    print(f"  Erro médio em regime permanente (após {2.0}s): {erro_medio_rampa:.4f} rad")
+    print(f"  Erro esperado para sistema tipo 1: constante (finito)")
+
+# =============================================================================
+# 6. ANÁLISE DE ROBUSTEZ (PLANTA REAL != MODELO)
 # =============================================================================
 
 # Simula um erro de modelagem: ganho da planta real é 25% superior
@@ -204,7 +234,7 @@ for k in range(N):
     y_dh_r[k] = simular_passo_planta(y_dh_r, u_dh_r, k, a_real, b_real)
 
 # =============================================================================
-# 6. CÁLCULO DE MÉTRICAS E VISUALIZAÇÃO
+# 7. CÁLCULO DE MÉTRICAS E VISUALIZAÇÃO
 # =============================================================================
 
 def calcular_metricas(y, u, r_in):
@@ -328,6 +358,37 @@ ax5.set_ylim([-0.1, 1.5])
 plt.tight_layout()
 fig3.savefig('figuras/robustez_dahlin.png', dpi=300, bbox_inches='tight')
 print("  ✓ Figura 2 salva: figuras/robustez_dahlin.png")
+
+# Figura 4: Resposta à Rampa - Dahlin
+fig4, (ax6, ax7) = plt.subplots(2, 1, figsize=(12, 8), sharex=True)
+fig4.suptitle('Resposta à Rampa Unitária - Controlador Dahlin', fontsize=16, fontweight='bold')
+
+# Subplot superior - Posição (saída vs referência)
+ax6.plot(t, r_rampa, 'k--', label='Referência (rampa)', linewidth=2)
+ax6.plot(t, y_dh_rampa, 'b-', label='Saída Dahlin', linewidth=1.5)
+ax6.plot(t, y_m_rampa, 'g:', label=f'Modelo Dahlin (τc={tau_c}s)', linewidth=2.5)
+ax6.set_ylabel('Posição Angular (y) [rad]', fontsize=11)
+ax6.set_title('Rastreamento de Rampa Unitária', fontsize=12)
+ax6.legend(loc='best', fontsize=10)
+ax6.grid(True, alpha=0.3)
+
+# Subplot inferior - Erro de rastreamento
+erro_rampa_plot = r_rampa - y_dh_rampa
+ax7.plot(t, erro_rampa_plot, 'r-', label='Erro (r - y)', linewidth=1.5)
+ax7.axhline(y=0, color='k', linestyle='--', linewidth=1, alpha=0.5)
+if idx_regime < N:
+    ax7.axhline(y=erro_medio_rampa, color='b', linestyle=':', linewidth=2,
+                label=f'Erro médio em regime: {erro_medio_rampa:.4f} rad')
+    ax7.axvline(x=t[idx_regime], color='g', linestyle='--', linewidth=1, alpha=0.5,
+                label='Início do regime permanente')
+ax7.set_xlabel('Tempo (s)', fontsize=11)
+ax7.set_ylabel('Erro de Rastreamento [rad]', fontsize=11)
+ax7.set_title('Erro em Regime Permanente (Sistema Tipo 1)', fontsize=12)
+ax7.legend(loc='best', fontsize=10)
+ax7.grid(True, alpha=0.3)
+plt.tight_layout(rect=[0, 0, 1, 0.96])
+fig4.savefig('figuras/resposta_rampa.png', dpi=300, bbox_inches='tight')
+print("  ✓ Figura rampa salva: figuras/resposta_rampa.png")
 
 print("\n" + "="*70)
 print("[SIMULAÇÃO CONCLUÍDA COM SUCESSO]")

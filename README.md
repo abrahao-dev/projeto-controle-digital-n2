@@ -79,9 +79,10 @@ $$G_p(s) = \frac{K}{s(\tau s + 1)} = \frac{1}{s(0.5s + 1)}$$
 - **Método:** Zero-Order Hold (ZOH)
 - **Período de amostragem:** $T_s = 0.05$ s (20 Hz)
 - **Coeficientes discretos:**
-  - $\mathbf{a} = [1.0000, -1.9032, 0.9048]$
-  - $\mathbf{b} = [0.0000, 0.0048, 0.0047]$
+  - $\mathbf{a} = [1.0000, -1.9048, 0.9048]$
+  - $\mathbf{b} = [0.0000, 0.0024, 0.0023]$
   - Atraso intrínseco: $j_0 = 1$ amostra
+  - Coeficiente principal: $b_{lead} = 0.0024$
 
 ---
 
@@ -130,7 +131,7 @@ pip install numpy matplotlib scipy
 ### Execução
 
 ```bash
-python codigo.py
+python controlador_dahlin_servomotor.py
 ```
 
 O script irá:
@@ -150,9 +151,9 @@ O script irá:
 
 | Métrica | Dead-beat | Dahlin |
 |---------|-----------|--------|
-| IAE | 0.3360 | **0.0421** ✅ |
-| ISE | 0.2154 | **0.0023** ✅ |
-| Overshoot (%) | 36.34 | **< 1%** ✅ |
+| IAE | 0.3360 | **0.2694** ✅ |
+| ISE | 0.2154 | **0.1921** ✅ |
+| Overshoot (%) | 36.34 | **0.62%** ✅ |
 | Sinal inicial u[0] | ~40.25 | ~22.61 |
 | Tempo saturado | Extenso | Breve (~0.3s) |
 
@@ -168,7 +169,7 @@ O script irá:
 |---------|-----------|--------|
 | Estabilidade | ❌ Oscilações permanentes | ✅ Mantém estabilidade |
 | Overshoot (%) | ~40% (oscilatório) | ~12% (controlado) |
-| IAE | 0.5393 | **0.2803** ✅ |
+| IAE | 0.5393 | **0.3308** ✅ |
 | Comportamento | Inaceitável | Excelente |
 
 **Conclusão crítica:**
@@ -242,7 +243,7 @@ Projeto desenvolvido por alunos de **Engenharia de Computação** da **Universid
 
 **Professor:** Luiz Carlos de Freitas Júnior
 **Semestre:** 2025/2
-**Campus:** Bragança Noturno
+**Campus:** Bragança Paulista - Matutino
 
 ---
 
