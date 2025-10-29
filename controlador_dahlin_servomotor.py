@@ -32,25 +32,38 @@ import os
 # Para G(s) = 2 / (s^2 + 2s) = 2 / (s*(s+2)), temos:
 # 1/tau = 2  => tau = 0.5
 # K/tau = 2  => K = 1.0
+
+# K_planta: Ganho estático da planta (relação entre saída e entrada em regime permanente)
 K_planta = 1.0
+
+# tau_planta: Constante de tempo da planta (tau, τ) - determina a velocidade de resposta natural
+#             Tempo necessário para a resposta atingir ~63% do valor final
+#             Unidade: segundos
 tau_planta = 0.5
 
-# Período de amostragem (Ts) em segundos
+# Ts: Período de amostragem (Sampling Time) - intervalo entre amostras discretas
+#     Define a taxa de atualização do controlador digital
+#     Unidade: segundos
 Ts = 0.05
 
 # Parâmetros da simulação
 N = 250  # Número de amostras para simular (equivalente a 12.5s)
 t = np.arange(N) * Ts  # Vetor de tempo em segundos
 
-# Referência: degrau unitário
+# r: Sinal de referência (setpoint) - valor desejado que queremos alcançar
+#    Neste caso: degrau unitário (mudança instantânea de 0 para 1)
 r = np.ones(N)
 
 # Saturação do atuador (sinal de controle u[k])
+# Limites físicos do motor - valores máximos e mínimos que o atuador pode aplicar
 usar_saturacao = True
 u_min, u_max = -12.0, 12.0
 
-# Parâmetro do controlador de Dahlin (constante de tempo desejada)
-# Um tau_c maior torna a resposta mais lenta e suave (mais robusta)
+# tau_c: Constante de tempo do controlador de Dahlin (τc, TC)
+#        Define quão rápida será a resposta em malha fechada
+#        Valor maior = resposta mais lenta e suave (mais robusta a erros de modelo)
+#        Valor menor = resposta mais rápida e agressiva (menos robusta)
+#        Unidade: segundos
 tau_c = 0.25
 
 # Criar diretório para salvar figuras
@@ -61,8 +74,9 @@ print("   SIMULAÇÃO DE CONTROLE DIGITAL - CONTROLADOR DAHLIN")
 print("   Universidade São Francisco - Controle Digital (GR03707)")
 print("="*70)
 print(f"\n[PARÂMETROS DA SIMULAÇÃO]")
-print(f"  Período de Amostragem (Ts): {Ts*1000:.1f} ms")
-print(f"  Constante de Tempo de Dahlin (τc): {tau_c} s")
+print(f"  Período de Amostragem (Ts - Sampling Time): {Ts*1000:.1f} ms")
+print(f"  Constante de Tempo da Planta (τ, tau): {tau_planta} s")
+print(f"  Constante de Tempo do Controlador Dahlin (τc, tau_c): {tau_c} s")
 print(f"  Saturação do atuador: [{u_min}, {u_max}]")
 print(f"  Tempo total de simulação: {N*Ts:.1f} s ({N} amostras)")
 print("="*70)
@@ -148,10 +162,24 @@ for k in range(N):
     y_db[k] = simular_passo_planta(y_db, u_db, k, a, b)
 
 # --- Controlador Dahlin ---
+# alpha (α): Fator de decaimento exponencial do modelo de referência de Dahlin
+#            Calcula-se como e^(-Ts/τc), onde:
+#            - Ts é o período de amostragem
+#            - tau_c (τc) é a constante de tempo desejada em malha fechada
+#            Valores próximos de 1 = resposta mais lenta
+#            Valores próximos de 0 = resposta mais rápida
 alpha = np.exp(-Ts / tau_c)
+
+# y_m: Saída do modelo de referência (trajetória desejada suavizada)
+#      O controlador tenta fazer a planta seguir esta trajetória
 y_m = np.zeros(N)
+
+# y_dh: Saída real da planta com controlador Dahlin
+# u_dh: Sinal de controle gerado pelo controlador Dahlin
 y_dh, u_dh = np.zeros(N), np.zeros(N + j0)
+
 for k in range(N):
+    # Atualiza o modelo de referência (filtro de primeira ordem)
     y_m[k] = alpha * (y_m[k - 1] if k > 0 else 0) + (1 - alpha) * r[k]
     u_val = calcular_sinal_controle(y_m[k], y_dh, u_dh, k, a, b, j0, b_lead)
     if usar_saturacao:
